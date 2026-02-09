@@ -1,0 +1,142 @@
+# Default configuration for Hybrid Engine RLHF Training
+#
+# This config defines the full RLHF pipeline: SFT -> Reward Model -> PPO with Hybrid Engine.
+# Override individual sections via experiment configs or CLI arguments.
+
+# Model settings
+model:
+  name_or_path: "facebook/opt-1.3b"
+  tokenizer_name_or_path: null  # defaults to model name
+  max_length: 512
+  max_gen_length: 256
+  use_lora: true
+  lora_rank: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  lora_target_modules:
+    - "q_proj"
+    - "v_proj"
+
+# Data settings
+data:
+  sft_dataset: "Dahoas/synthetic-instruct-gptj-pairwise"
+  reward_dataset: "Dahoas/synthetic-instruct-gptj-pairwise"
+  prompt_dataset: "Dahoas/synthetic-instruct-gptj-pairwise"
+  max_samples: null  # null = use all
+  num_workers: 4
+
+# SFT (Step 1) configuration
+sft:
+  num_epochs: 1
+  learning_rate: 5.0e-5
+  weight_decay: 0.1
+  warmup_ratio: 0.1
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  output_dir: "checkpoints/sft"
+  deepspeed:
+    train_batch_size: "auto"
+    train_micro_batch_size_per_gpu: "auto"
+    gradient_accumulation_steps: "auto"
+    optimizer:
+      type: "AdamW"
+      params:
+        lr: "auto"
+        betas: [0.9, 0.95]
+        weight_decay: "auto"
+    fp16:
+      enabled: true
+      initial_scale_power: 12
+    zero_optimization:
+      stage: 2
+      offload_optimizer:
+        device: "none"
+    gradient_clipping: 1.0
+
+# Reward Model (Step 2) configuration
+reward:
+  num_epochs: 1
+  learning_rate: 5.0e-5
+  weight_decay: 0.1
+  warmup_ratio: 0.1
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  output_dir: "checkpoints/reward"
+  deepspeed:
+    train_batch_size: "auto"
+    train_micro_batch_size_per_gpu: "auto"
+    gradient_accumulation_steps: "auto"
+    optimizer:
+      type: "AdamW"
+      params:
+        lr: "auto"
+        betas: [0.9, 0.95]
+        weight_decay: "auto"
+    fp16:
+      enabled: true
+    zero_optimization:
+      stage: 2
+    gradient_clipping: 1.0
+
+# PPO / RLHF (Steps 3-6) configuration
+ppo:
+  num_episodes: 100
+  ppo_epochs: 4
+  experience_batch_size: 64
+  mini_batch_size: 16
+  learning_rate: 1.0e-5
+  kl_coeff: 0.1
+  clip_range: 0.2
+  value_loss_coeff: 0.5
+  gamma: 1.0
+  lam: 0.95
+  max_grad_norm: 1.0
+  output_dir: "checkpoints/ppo"
+  save_interval: 10
+  log_interval: 1
+
+  # DeepSpeed config for actor (Hybrid Engine)
+  actor_deepspeed:
+    train_batch_size: "auto"
+    train_micro_batch_size_per_gpu: "auto"
+    gradient_accumulation_steps: "auto"
+    optimizer:
+      type: "AdamW"
+      params:
+        lr: "auto"
+        betas: [0.9, 0.95]
+    fp16:
+      enabled: true
+      initial_scale_power: 12
+      loss_scale_window: 100
+    hybrid_engine:
+      enabled: true
+      max_out_tokens: 512
+      inference_tp_size: 1
+      pin_parameters: true
+      release_inference_cache: false
+      tp_gather_partition_size: 8
+    zero_optimization:
+      stage: 2
+      offload_optimizer:
+        device: "none"
+    gradient_clipping: 1.0
+
+  # DeepSpeed config for critic (standard engine)
+  critic_deepspeed:
+    train_batch_size: "auto"
+    train_micro_batch_size_per_gpu: "auto"
+    gradient_accumulation_steps: "auto"
+    optimizer:
+      type: "AdamW"
+      params:
+        lr: "auto"
+        betas: [0.9, 0.95]
+    fp16:
+      enabled: true
+    zero_optimization:
+      stage: 2
+    gradient_clipping: 1.0
+
+# Seed and reproducibility
+seed: 42

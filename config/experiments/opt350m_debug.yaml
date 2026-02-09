@@ -1,0 +1,33 @@
+# Debug configuration using a small OPT-350M model
+# Suitable for quick iteration and testing on a single GPU
+
+model:
+  name_or_path: "facebook/opt-350m"
+  max_length: 256
+  max_gen_length: 128
+  use_lora: true
+  lora_rank: 8
+  lora_alpha: 16
+
+data:
+  max_samples: 500
+
+sft:
+  num_epochs: 1
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 1
+  output_dir: "checkpoints/debug_sft"
+
+reward:
+  num_epochs: 1
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 1
+  output_dir: "checkpoints/debug_reward"
+
+ppo:
+  num_episodes: 5
+  ppo_epochs: 2
+  experience_batch_size: 8
+  mini_batch_size: 4
+  output_dir: "checkpoints/debug_ppo"
+  save_interval: 2
